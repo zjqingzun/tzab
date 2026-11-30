@@ -31,14 +31,7 @@ func main() {
 	// 5. Access control - Authentication + Authorization + PEP.
 	router.POST("/access", handleAccess)
 
-	// 6. Audit records.
-	router.GET("/audit", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"records": getAuditRecords(),
-		})
-	})
-
-	// 7. Start HTTP server.
+	// 6. Start HTTP server.
 	port := os.Getenv("GATEWAY_PORT")
 	if port == "" {
 		port = "8080"

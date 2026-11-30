@@ -1,0 +1,33 @@
+{
+  "policy_id": "GRANT_VALIDATION",
+  "version": "1.0",
+  "grant_validation": {
+    "subject": {
+      "required": true,
+      "must_be_registered": true
+    },
+    "resource": {
+      "required": true,
+      "must_exist": true
+    },
+    "action": {
+      "allowed_values": ["read", "write"]
+    },
+    "grantor": {
+      "authorized_role": "admin"
+    },
+    "status": {
+      "allowed_values": ["ACTIVE"]
+    },
+    "expires_at": {
+      "must_be_future": true
+    },
+    "created_at": {
+      "must_not_be_future": true
+    },
+    "revoked_at": {
+      "must_equal": 0
+    }
+  },
+  "default_decision": "DENY"
+}

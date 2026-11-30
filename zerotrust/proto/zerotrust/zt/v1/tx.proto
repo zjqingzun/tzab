@@ -30,6 +30,9 @@ service Msg {
   // RevokeAccess defines the RevokeAccess RPC.
   rpc RevokeAccess(MsgRevokeAccess) returns (MsgRevokeAccessResponse);
 
+  // CreatePolicy defines the CreatePolicy RPC.
+  rpc CreatePolicy(MsgCreatePolicy) returns (MsgCreatePolicyResponse);
+
   // UpdatePolicy defines the UpdatePolicy RPC.
   rpc UpdatePolicy(MsgUpdatePolicy) returns (MsgUpdatePolicyResponse);
 
@@ -121,6 +124,7 @@ message MsgCreatePolicy {
   string policy_id = 2;
   string version = 3;
   string content_hash = 4;
+  string content = 5;
 }
 
 // MsgCreatePolicyResponse defines the MsgCreatePolicyResponse message.
@@ -135,6 +139,7 @@ message MsgUpdatePolicy {
   string policy_id = 2;
   string version = 3;
   string content_hash = 4;
+  string content = 5;
 }
 
 // MsgUpdatePolicyResponse defines the MsgUpdatePolicyResponse message.

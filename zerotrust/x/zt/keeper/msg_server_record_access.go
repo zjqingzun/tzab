@@ -54,6 +54,11 @@ func (k msgServer) RecordAccess(ctx context.Context, msg *types.MsgRecordAccess)
 		)
 	}
 
+	// Only gateway
+	if err := k.mustBeGateway(ctx, msg.Creator); err != nil {
+		return nil, err
+	}
+
 	// Validate transaction creator.
 	if _, err := k.addressCodec.StringToBytes(creator); err != nil {
 		return nil, errorsmod.Wrap(err, "invalid creator address")
