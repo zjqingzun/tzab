@@ -38,14 +38,16 @@ func handleAccess(c *gin.Context) {
 
 	// 2. Authentication.
 	if err := verifyAccess(req); err != nil {
-		recordAudit(
+		if auditErr := recordAudit(
 			req.DID,
 			req.Resource,
 			req.Action,
 			"DENY",
 			err.Error(),
 			req,
-		)
+		); auditErr != nil {
+			log.Printf("Failed to record DENY audit: %v", auditErr)
+		}
 
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"decision": "DENY",
@@ -59,14 +61,16 @@ func handleAccess(c *gin.Context) {
 	if !exists {
 		reason := "resource not found on blockchain"
 
-		recordAudit(
+		if auditErr := recordAudit(
 			req.DID,
 			req.Resource,
 			req.Action,
 			"DENY",
 			reason,
 			req,
-		)
+		); auditErr != nil {
+			log.Printf("Failed to record DENY audit: %v", auditErr)
+		}
 
 		c.JSON(http.StatusForbidden, gin.H{
 			"decision": "DENY",
@@ -89,14 +93,24 @@ func handleAccess(c *gin.Context) {
 	}
 
 	// 5. Audit.
-	recordAudit(
+	if auditErr := recordAudit(
 		req.DID,
 		req.Resource,
 		req.Action,
 		decision,
 		reason,
 		req,
-	)
+	); auditErr != nil {
+		log.Printf("Failed to record %s audit: %v", decision, auditErr)
+
+		if allowed {
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"decision": "DENY",
+				"reason":   "failed to record audit on blockchain",
+			})
+			return
+		}
+	}
 
 	// 6. PEP enforcement.
 	if !allowed {
