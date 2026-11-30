@@ -14,13 +14,14 @@ import (
 
 func expectedAuditHash(r types.AuditRecord) string {
 	data := fmt.Sprintf(
-		"%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s",
+		"%d|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s",
 		r.Id,
 		r.EventType,
 		r.Subject,
 		r.Resource,
 		r.Action,
 		r.Decision,
+		r.Reason,
 		r.Actor,
 		r.PayloadHash,
 		r.BlockHeight,
@@ -42,6 +43,7 @@ func TestAppendAudit(t *testing.T) {
 			Subject:     "did:example:1",
 			Action:      "REGISTER",
 			Decision:    "ALLOW",
+			Reason:      "Identity registered successfully",
 			Actor:       "admin",
 			PayloadHash: "payload-1",
 		})
@@ -56,6 +58,7 @@ func TestAppendAudit(t *testing.T) {
 		require.Equal(t, "GENESIS", record.PrevHash)
 		require.Equal(t, ctx.BlockHeight(), record.BlockHeight)
 		require.Equal(t, ctx.BlockTime().Unix(), record.Timestamp)
+		require.Equal(t, "Identity registered successfully", record.Reason)
 		require.Equal(t, expectedAuditHash(record), record.RecordHash)
 		require.Len(t, record.RecordHash, 64)
 	})
@@ -70,6 +73,7 @@ func TestAppendAudit(t *testing.T) {
 			Resource:    "resource-1",
 			Action:      "READ",
 			Decision:    "ALLOW",
+			Reason:      "Grant is active",
 			Actor:       "gateway",
 			PayloadHash: "payload-2",
 		})
@@ -81,6 +85,7 @@ func TestAppendAudit(t *testing.T) {
 		require.NoError(t, err)
 
 		require.Equal(t, first.RecordHash, second.PrevHash)
+		require.Equal(t, "Grant is active", second.Reason)
 		require.Equal(t, expectedAuditHash(second), second.RecordHash)
 	})
 
@@ -102,6 +107,7 @@ func TestComputeExpectedAuditHash(t *testing.T) {
 		Resource:    "resource",
 		Action:      "READ",
 		Decision:    "ALLOW",
+		Reason:      "Grant is active",
 		Actor:       "gateway",
 		PayloadHash: "abc123",
 		BlockHeight: 100,
@@ -116,4 +122,22 @@ func TestComputeExpectedAuditHash(t *testing.T) {
 	decoded, err := hex.DecodeString(hash)
 	require.NoError(t, err)
 	require.Len(t, decoded, sha256.Size)
+}
+
+func TestExpectedAuditHashIncludesReason(t *testing.T) {
+	record := types.AuditRecord{
+		Id:        1,
+		EventType: "ACCESS_ATTEMPT",
+		Subject:   "subject",
+		Decision:  "DENY",
+		Reason:    "Grant revoked",
+		Actor:     "gateway",
+	}
+
+	hash1 := expectedAuditHash(record)
+
+	record.Reason = "Identity inactive"
+	hash2 := expectedAuditHash(record)
+
+	require.NotEqual(t, hash1, hash2)
 }

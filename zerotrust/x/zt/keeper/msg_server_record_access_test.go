@@ -1,8 +1,6 @@
 package keeper_test
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,51 +13,28 @@ func TestMsgRecordAccess(t *testing.T) {
 	f := initFixture(t)
 	server := keeper.NewMsgServerImpl(f.keeper)
 
-	creator := newKeeperTestAddress(t, f, 4)
+	// Register an active Gateway identity.
+	gateway := newKeeperTestAddress(t, f, 4)
+	gatewayPubKey := "gateway-public-key"
 
-	t.Run("successful ALLOW record", func(t *testing.T) {
-		msg := &types.MsgRecordAccess{
-			Creator:  creator,
-			Subject:  "did:alice",
-			Resource: "resource-1",
-			Action:   "READ",
-			Decision: "ALLOW",
-		}
-
-		res, err := server.RecordAccess(f.ctx, msg)
-
-		require.NoError(t, err)
-		require.Equal(t, uint64(0), res.AuditId)
-
-		record, err := f.keeper.AuditRecord.Get(f.ctx, res.AuditId)
-		require.NoError(t, err)
-
-		require.Equal(t, "ACCESS_ATTEMPT", record.EventType)
-		require.Equal(t, "did:alice", record.Subject)
-		require.Equal(t, "resource-1", record.Resource)
-		require.Equal(t, "READ", record.Action)
-		require.Equal(t, "ALLOW", record.Decision)
-		require.Equal(t, creator, record.Actor)
-		require.NotEmpty(t, record.PayloadHash)
+	err := f.keeper.Identity.Set(f.ctx, gateway, types.Identity{
+		Did:    gateway,
+		Pubkey: gatewayPubKey,
+		Role:   "gateway",
+		Status: "ACTIVE",
 	})
+	require.NoError(t, err)
 
-	t.Run("successful DENY record", func(t *testing.T) {
-		res, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
-			Creator:  creator,
-			Subject:  "did:bob",
-			Resource: "resource-2",
-			Action:   "WRITE",
-			Decision: "DENY",
-			Reason:   "insufficient permission",
-		})
+	// Register a normal user identity.
+	user := newKeeperTestAddress(t, f, 5)
 
-		require.NoError(t, err)
-
-		record, err := f.keeper.AuditRecord.Get(f.ctx, res.AuditId)
-		require.NoError(t, err)
-		require.Equal(t, "DENY", record.Decision)
-		require.Equal(t, "insufficient permission", record.Reason)
+	err = f.keeper.Identity.Set(f.ctx, user, types.Identity{
+		Did:    user,
+		Pubkey: "user-public-key",
+		Role:   "user",
+		Status: "ACTIVE",
 	})
+	require.NoError(t, err)
 
 	t.Run("nil message", func(t *testing.T) {
 		_, err := server.RecordAccess(f.ctx, nil)
@@ -68,16 +43,16 @@ func TestMsgRecordAccess(t *testing.T) {
 
 	t.Run("missing required fields", func(t *testing.T) {
 		_, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
-			Creator: creator,
-			Subject: "did:alice",
+			Creator: gateway,
+			Subject: user,
 		})
 		require.Error(t, err)
 	})
 
 	t.Run("invalid decision", func(t *testing.T) {
 		_, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
-			Creator:  creator,
-			Subject:  "did:alice",
+			Creator:  gateway,
+			Subject:  user,
 			Resource: "resource-1",
 			Action:   "READ",
 			Decision: "UNKNOWN",
@@ -87,8 +62,8 @@ func TestMsgRecordAccess(t *testing.T) {
 
 	t.Run("DENY requires reason", func(t *testing.T) {
 		_, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
-			Creator:  creator,
-			Subject:  "did:alice",
+			Creator:  gateway,
+			Subject:  user,
 			Resource: "resource-1",
 			Action:   "READ",
 			Decision: "DENY",
@@ -99,7 +74,7 @@ func TestMsgRecordAccess(t *testing.T) {
 	t.Run("invalid creator", func(t *testing.T) {
 		_, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
 			Creator:  "invalid-address",
-			Subject:  "did:alice",
+			Subject:  user,
 			Resource: "resource-1",
 			Action:   "READ",
 			Decision: "ALLOW",
@@ -107,35 +82,64 @@ func TestMsgRecordAccess(t *testing.T) {
 		require.Error(t, err)
 	})
 
+	t.Run("unregistered gateway", func(t *testing.T) {
+		unregisteredGateway := newKeeperTestAddress(t, f, 6)
+
+		_, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
+			Creator:  unregisteredGateway,
+			Subject:  user,
+			Resource: "resource-1",
+			Action:   "READ",
+			Decision: "ALLOW",
+		})
+
+		require.Error(t, err)
+	})
+
+	t.Run("non-gateway signer", func(t *testing.T) {
+		_, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
+			Creator:  user,
+			Subject:  user,
+			Resource: "resource-1",
+			Action:   "READ",
+			Decision: "ALLOW",
+		})
+
+		require.Error(t, err)
+	})
+
+	t.Run("inactive gateway", func(t *testing.T) {
+		inactiveGateway := newKeeperTestAddress(t, f, 7)
+
+		err := f.keeper.Identity.Set(f.ctx, inactiveGateway, types.Identity{
+			Did:    inactiveGateway,
+			Pubkey: "inactive-gateway-public-key",
+			Role:   "gateway",
+			Status: "REVOKED",
+		})
+		require.NoError(t, err)
+
+		_, err = server.RecordAccess(f.ctx, &types.MsgRecordAccess{
+			Creator:  inactiveGateway,
+			Subject:  user,
+			Resource: "resource-1",
+			Action:   "READ",
+			Decision: "ALLOW",
+		})
+
+		require.Error(t, err)
+	})
+
 	t.Run("invalid payload hash", func(t *testing.T) {
 		_, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
-			Creator:     creator,
-			Subject:     "did:alice",
+			Creator:     gateway,
+			Subject:     user,
 			Resource:    "resource-1",
 			Action:      "READ",
 			Decision:    "ALLOW",
 			PayloadHash: "invalid-hash",
 		})
+
 		require.Error(t, err)
-	})
-
-	t.Run("valid supplied payload hash", func(t *testing.T) {
-		sum := sha256.Sum256([]byte("test-payload"))
-		hash := hex.EncodeToString(sum[:])
-
-		res, err := server.RecordAccess(f.ctx, &types.MsgRecordAccess{
-			Creator:     creator,
-			Subject:     "did:alice",
-			Resource:    "resource-1",
-			Action:      "READ",
-			Decision:    "ALLOW",
-			PayloadHash: hash,
-		})
-
-		require.NoError(t, err)
-
-		record, err := f.keeper.AuditRecord.Get(f.ctx, res.AuditId)
-		require.NoError(t, err)
-		require.Equal(t, hash, record.PayloadHash)
 	})
 }

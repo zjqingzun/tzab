@@ -11,23 +11,24 @@ import (
 )
 
 func computeAuditHash(r types.AuditRecord) string {
-	data := fmt.Sprintf(
-		"%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s",
-		r.Id,
-		r.EventType,
-		r.Subject,
-		r.Resource,
-		r.Action,
-		r.Decision,
-		r.Actor,
-		r.PayloadHash,
-		r.BlockHeight,
-		r.Timestamp,
-		r.PrevHash,
-	)
+    data := fmt.Sprintf(
+        "%d|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s",
+        r.Id,
+        r.EventType,
+        r.Subject,
+        r.Resource,
+        r.Action,
+        r.Decision,
+        r.Reason,
+        r.Actor,
+        r.PayloadHash,
+        r.BlockHeight,
+        r.Timestamp,
+        r.PrevHash,
+    )
 
-	sum := sha256.Sum256([]byte(data))
-	return hex.EncodeToString(sum[:])
+    sum := sha256.Sum256([]byte(data))
+    return hex.EncodeToString(sum[:])
 }
 
 // AppendAudit tạo và lưu một audit record vào hash-chain.
