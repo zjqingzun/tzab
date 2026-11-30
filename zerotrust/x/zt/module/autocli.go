@@ -127,7 +127,18 @@ func (am AppModule) AutoCLIOptions() *autocliv1.ModuleOptions {
 					RpcMethod:      "UpdatePolicy",
 					Use:            "update-policy [policy-id] [version] [content-hash]",
 					Short:          "Send a update-policy tx",
-					PositionalArgs: []*autocliv1.PositionalArgDescriptor{{ProtoField: "policy_id"}, {ProtoField: "version"}, {ProtoField: "content_hash"}},
+					PositionalArgs: []*autocliv1.PositionalArgDescriptor{{ProtoField: "policy_id"}, {ProtoField: "version"}, {ProtoField: "content_hash"}, {ProtoField: "content"},},
+				},
+				{
+					RpcMethod: "CreatePolicy",
+					Use:       "create-policy [policy-id] [version] [content-hash] [content]",
+					Short:     "Send a create-policy tx",
+					PositionalArgs: []*autocliv1.PositionalArgDescriptor{
+						{ProtoField: "policy_id"},
+						{ProtoField: "version"},
+						{ProtoField: "content_hash"},
+						{ProtoField: "content"},
+					},
 				},
 				{
 					RpcMethod:      "RecordAccess",

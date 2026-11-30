@@ -27,6 +27,7 @@ type Keeper struct {
 	Policy         collections.Map[string, types.Policy]
 	AuditRecordSeq collections.Sequence
 	AuditRecord    collections.Map[uint64, types.AuditRecord]
+	PolicyContent collections.Map[string, string]
 }
 
 func NewKeeper(
@@ -51,6 +52,14 @@ func NewKeeper(
 		Params:   collections.NewItem(sb, types.ParamsKey, "params", codec.CollValue[types.Params](cdc)),
 		Identity: collections.NewMap(sb, types.IdentityKey, "identity", collections.StringKey, codec.CollValue[types.Identity](cdc)), Resource: collections.NewMap(sb, types.ResourceKey, "resource", collections.StringKey, codec.CollValue[types.Resource](cdc)), Grant: collections.NewMap(sb, types.GrantKey, "grant", collections.StringKey, codec.CollValue[types.Grant](cdc)), Policy: collections.NewMap(sb, types.PolicyKey, "policy", collections.StringKey, codec.CollValue[types.Policy](cdc)), AuditRecord: collections.NewMap(sb, types.AuditRecordKey, "auditRecord", collections.Uint64Key, codec.CollValue[types.AuditRecord](cdc)),
 		AuditRecordSeq: collections.NewSequence(sb, types.AuditRecordCountKey, "auditRecordSequence"),
+		PolicyContent: collections.NewMap(
+			sb,
+			types.PolicyContentKey,
+			"policyContent",
+			collections.StringKey,
+			collections.StringValue,
+		),
+		
 	}
 	schema, err := sb.Build()
 	if err != nil {

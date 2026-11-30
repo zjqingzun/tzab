@@ -21,4 +21,5 @@ var ParamsKey = collections.NewPrefix("p_zt")
 var (
 	AuditRecordKey      = collections.NewPrefix("auditrecord/value/")
 	AuditRecordCountKey = collections.NewPrefix("auditrecord/count/")
+	PolicyContentKey    = collections.NewPrefix("policycontent/value/")
 )

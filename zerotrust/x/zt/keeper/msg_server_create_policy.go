@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -28,12 +29,47 @@ func (k msgServer) CreatePolicy(
 	creator := strings.TrimSpace(msg.Creator)
 	policyID := strings.TrimSpace(msg.PolicyId)
 	version := strings.TrimSpace(msg.Version)
-	contentHash := strings.TrimSpace(msg.ContentHash)
+	contentHash := strings.ToLower(strings.TrimSpace(msg.ContentHash))
+	content := msg.Content
 
-	if policyID == "" || version == "" || contentHash == "" {
+	if policyID == "" || version == "" || contentHash == "" || strings.TrimSpace(content) == "" {
 		return nil, errorsmod.Wrap(
 			sdkerrors.ErrInvalidRequest,
-			"policy ID, version and content hash are required",
+			"policy ID, version, content hash and content are required",
+		)
+	}
+
+	// Validate SHA-256 content hash.
+	if len(contentHash) != 64 {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"content hash must be a SHA-256 hash",
+		)
+	}
+
+	if _, err := hex.DecodeString(contentHash); err != nil {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"invalid content hash",
+		)
+	}
+
+	// Validate JSON content.
+	if !json.Valid([]byte(content)) {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"policy content must be valid JSON",
+		)
+	}
+
+	// Verify that content matches the provided hash.
+	contentSum := sha256.Sum256([]byte(content))
+	calculatedHash := hex.EncodeToString(contentSum[:])
+
+	if calculatedHash != contentHash {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"content hash does not match policy content",
 		)
 	}
 
@@ -70,8 +106,14 @@ func (k msgServer) CreatePolicy(
 		UpdatedAt:   now,
 	}
 
+	// Save policy metadata.
 	if err := k.Policy.Set(ctx, policyID, policy); err != nil {
 		return nil, errorsmod.Wrap(err, "failed to save policy")
+	}
+
+	// Save policy JSON content.
+	if err := k.PolicyContent.Set(ctx, policyID, content); err != nil {
+		return nil, errorsmod.Wrap(err, "failed to save policy content")
 	}
 
 	// Create audit payload hash.

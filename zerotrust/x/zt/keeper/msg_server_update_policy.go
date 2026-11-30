@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,7 +18,10 @@ import (
 	"zerotrust/x/zt/types"
 )
 
-func (k msgServer) UpdatePolicy(ctx context.Context, msg *types.MsgUpdatePolicy) (*types.MsgUpdatePolicyResponse, error) {
+func (k msgServer) UpdatePolicy(
+	ctx context.Context,
+	msg *types.MsgUpdatePolicy,
+) (*types.MsgUpdatePolicyResponse, error) {
 	if msg == nil {
 		return nil, errorsmod.Wrap(
 			sdkerrors.ErrInvalidRequest,
@@ -28,14 +32,8 @@ func (k msgServer) UpdatePolicy(ctx context.Context, msg *types.MsgUpdatePolicy)
 	creator := strings.TrimSpace(msg.Creator)
 	policyID := strings.TrimSpace(msg.PolicyId)
 	version := strings.TrimSpace(msg.Version)
-	contentHash := strings.TrimSpace(msg.ContentHash)
-
-	if policyID == "" || version == "" || contentHash == "" {
-		return nil, errorsmod.Wrap(
-			sdkerrors.ErrInvalidRequest,
-			"policy ID, version and content hash are required",
-		)
-	}
+	contentHash := strings.ToLower(strings.TrimSpace(msg.ContentHash))
+	content := msg.Content
 
 	if _, err := k.addressCodec.StringToBytes(creator); err != nil {
 		return nil, errorsmod.Wrap(err, "invalid creator address")
@@ -43,6 +41,47 @@ func (k msgServer) UpdatePolicy(ctx context.Context, msg *types.MsgUpdatePolicy)
 
 	if err := k.mustBeAdmin(ctx, creator); err != nil {
 		return nil, err
+	}
+
+	if policyID == "" || version == "" || contentHash == "" || strings.TrimSpace(content) == "" {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"policy ID, version, content hash and content are required",
+		)
+	}
+
+	// Validate SHA-256 content hash.
+	if len(contentHash) != 64 {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"content hash must be a SHA-256 hash",
+		)
+	}
+
+	if _, err := hex.DecodeString(contentHash); err != nil {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"invalid content hash",
+		)
+	}
+
+	// Validate JSON content.
+	if !json.Valid([]byte(content)) {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"policy content must be valid JSON",
+		)
+	}
+
+	// Verify that content matches the provided hash.
+	contentSum := sha256.Sum256([]byte(content))
+	calculatedHash := hex.EncodeToString(contentSum[:])
+
+	if calculatedHash != contentHash {
+		return nil, errorsmod.Wrap(
+			sdkerrors.ErrInvalidRequest,
+			"content hash does not match policy content",
+		)
 	}
 
 	// Load existing policy.
@@ -62,7 +101,7 @@ func (k msgServer) UpdatePolicy(ctx context.Context, msg *types.MsgUpdatePolicy)
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 	now := sdkCtx.BlockTime().Unix()
 
-	// Update policy fields.
+	// Update policy metadata.
 	policy.Version = version
 	policy.ContentHash = contentHash
 	policy.UpdatedBy = creator
@@ -70,6 +109,11 @@ func (k msgServer) UpdatePolicy(ctx context.Context, msg *types.MsgUpdatePolicy)
 
 	if err := k.Policy.Set(ctx, policyID, policy); err != nil {
 		return nil, errorsmod.Wrap(err, "failed to update policy")
+	}
+
+	// Update policy JSON content.
+	if err := k.PolicyContent.Set(ctx, policyID, content); err != nil {
+		return nil, errorsmod.Wrap(err, "failed to update policy content")
 	}
 
 	// Create audit payload hash.

@@ -2,6 +2,7 @@ package keeper_test
 
 import (
 	"testing"
+	"strings"
 
 	"github.com/stretchr/testify/require"
 
@@ -49,12 +50,14 @@ func TestUpdatePolicyAuthorization(t *testing.T) {
 		}
 	})
 
+	validHash := strings.Repeat("a", 64)
+
 	t.Run("non-admin is unauthorized", func(t *testing.T) {
 		msg := &types.MsgUpdatePolicy{
 			Creator:     other,
 			PolicyId:    "policy-other",
 			Version:     "v1",
-			ContentHash: "hash-other",
+			ContentHash: validHash,
 		}
 
 		_, err := server.UpdatePolicy(f.ctx, msg)
