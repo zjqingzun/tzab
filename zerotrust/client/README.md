@@ -253,3 +253,36 @@ allowed: false
 ```bash
 zerotrustd query zt check-access did:zt:user001 doc-001 read
 ```
+
+## Đăng ký identity gateway
+```bash
+U1=$(zerotrustd keys show bob -a --keyring-backend test)
+GW="did:example:gateway"
+GW_PUBKEY=$(zerotrustd keys show gateway --pubkey --keyring-backend test)
+
+zerotrustd tx zt register-identity "$GW" "$GW_PUBKEY" gateway \
+  --from admin \
+  --keyring-backend test \
+  --chain-id zerotrust \
+  -y
+```
+
+## Gửi record access
+```bash
+PAYLOAD_HASH=$(printf "test-payload" | sha256sum | awk '{print $1}')
+
+zerotrustd tx zt record-access "$U1" db-finance write \
+  ALLOW "Access granted" "$PAYLOAD_HASH" \
+  --from gateway \
+  --keyring-backend test \
+  --chain-id zerotrust \
+  -y
+
+
+zerotrustd tx zt record-access "$U1" db-finance write \
+  ALLOW "Access granted" "$PAYLOAD_HASH" \
+  --from bob \
+  --keyring-backend test \
+  --chain-id zerotrust \
+  -y
+```
