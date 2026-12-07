@@ -38,9 +38,9 @@ type Grant struct {
 }
 
 type Resource struct {
-    ResourceID     string
-    Owner          string
-    Classification string
+	ResourceID     string
+	Owner          string
+	Classification string
 }
 
 var (

@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -16,8 +15,8 @@ import (
 )
 
 const (
-	nonceTTL       = 30 * time.Second
-	maxClockSkew   = 60
+	nonceTTL     = 30 * time.Second
+	maxClockSkew = 60
 )
 
 type ChallengeRequest struct {
