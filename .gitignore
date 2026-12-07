@@ -5,3 +5,11 @@
 *.ign
 config.local.yml
 /zerotrust/gateway/gateway
+
+# Runtime
+zerotrust/.gateway-home/
+zerotrust/bin/
+
+# Secrets
+zerotrust/gateway/.env
+zerotrust/client/private.key
