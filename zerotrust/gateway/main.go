@@ -25,10 +25,14 @@ func main() {
 		})
 	})
 
-	// 4. Authentication - Challenge.
+	// 4. Admin Dashboard is served by Resource Service but exposed only through Gateway.
+	router.Any("/admin", proxyAdminDashboard)
+	router.Any("/admin/*path", proxyAdminDashboard)
+
+	// 5. Authentication - Challenge.
 	router.POST("/auth/challenge", handleChallenge)
 
-	// 5. Access control - Authentication + Authorization + PEP.
+	// 6. Access control - Authentication + Authorization + PEP.
 	router.POST("/access", handleAccess)
 
 	// 6. Start HTTP server.
