@@ -38,6 +38,11 @@ func (k msgServer) RegisterResource(ctx context.Context, msg *types.MsgRegisterR
 		return nil, errorsmod.Wrap(err, "invalid creator address")
 	}
 
+	// Validate admin permission.
+	if err := k.mustBeAdmin(ctx, creator); err != nil {
+		return nil, err
+	}
+
 	// Check resource ID uniqueness.
 	exists, err := k.Resource.Has(ctx, resourceID)
 	if err != nil {
