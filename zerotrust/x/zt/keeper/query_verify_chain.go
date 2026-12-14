@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+const MaxVerifyChainRange uint64 = 1000
+
 func (q queryServer) VerifyChain(ctx context.Context, req *types.QueryVerifyChainRequest) (*types.QueryVerifyChainResponse, error) {
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid request")
@@ -21,6 +23,13 @@ func (q queryServer) VerifyChain(ctx context.Context, req *types.QueryVerifyChai
 		return nil, status.Error(
 			codes.InvalidArgument,
 			"from must be less than or equal to to",
+		)
+	}
+
+	if req.To-req.From >= MaxVerifyChainRange {
+		return nil, status.Error(
+			codes.InvalidArgument,
+			"verification range exceeds maximum limit",
 		)
 	}
 
